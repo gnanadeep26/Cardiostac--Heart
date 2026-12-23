@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app.py": {
+      "includeFiles": "{heart_disease_stacking_pipeline.joblib,templates/**,static/**}",
+      "maxDuration": 30
+    }
+  }
+}
