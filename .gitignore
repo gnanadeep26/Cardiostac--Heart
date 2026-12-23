@@ -1,0 +1,11 @@
+.vercel
+.env*
+.venv312/
+venv/
+.gradio/
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+Heart_Disease_Prediction_Source.zip
+app.pynotepad
