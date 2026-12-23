@@ -1,0 +1,11 @@
+.venv312/
+venv/
+.gradio/
+.vercel/
+.env.local
+__pycache__/
+*.pyc
+Heart_Disease_Prediction_Source.zip
+app_gradio_backup.py
+app.pynotepad
+README.txt
