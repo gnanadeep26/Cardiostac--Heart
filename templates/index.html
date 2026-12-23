@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CardioStack AI — Heart Disease Prediction Research Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=3" />
+</head>
+<body>
+  <!-- Ambient Background Mesh & ECG Grid -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="aurora aurora-1"></div>
+    <div class="aurora aurora-2"></div>
+    <div class="grid-overlay"></div>
+  </div>
+
+  <!-- Top-Right Corner Pulsating Heart Telemetry HUD -->
+  <aside class="top-right-heart-hud" id="heartHud" data-tone="crimson" title="Click to toggle BPM sync (Resting vs Patient Max HR)">
+    <div class="heart-pulse-stage">
+      <span class="pulse-ring pulse-ring-1"></span>
+      <span class="pulse-ring pulse-ring-2"></span>
+      <svg class="pulsating-heart-svg" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Pulsating Heart">
+        <defs>
+          <radialGradient id="heartGrad" cx="35%" cy="30%" r="75%">
+            <stop offset="0%" stop-color="#FF8DA1" />
+            <stop offset="45%" stop-color="#FF2E63" />
+            <stop offset="100%" stop-color="#990F3D" />
+          </radialGradient>
+          <filter id="heartGlow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="3.2" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+        <path
+          d="M32 55.5C32 55.5 8.5 40.6 8.5 22.8C8.5 14.9 14.6 9 21.8 9C26.4 9 30.1 11.4 32 14.8C33.9 11.4 37.6 9 42.2 9C49.4 9 55.5 14.9 55.5 22.8C55.5 40.6 32 55.5 32 55.5Z"
+          fill="url(#heartGrad)"
+          filter="url(#heartGlow)"
+          stroke="rgba(255,255,255,0.35)"
+          stroke-width="1.2"
+        />
+        <!-- Glossy reflection -->
+        <path
+          d="M17.5 16.5C15 18.8 14 22 14.5 25"
+          stroke="rgba(255,255,255,0.55)"
+          stroke-width="2.2"
+          stroke-linecap="round"
+        />
+        <!-- Inner ECG line -->
+        <path
+          class="heart-inner-ecg"
+          d="M15 30H23L26 23L30 37L34 19L38 33L41 30H49"
+          stroke="#FFFFFF"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </div>
+    <div class="heart-hud-meta">
+      <div class="hud-bpm-row">
+        <span class="hud-bpm-value" id="hudBpm">75</span>
+        <span class="hud-bpm-unit">BPM</span>
+      </div>
+      <div class="hud-state-label" id="hudStateLabel">LIVE TELEMETRY</div>
+    </div>
+  </aside>
+
+  <!-- Sticky Top Navigation Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="logo-frame">
+          <img src="/static/logo.jpg?v=2" alt="CardioStack AI Logo" class="brand-logo" />
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <span class="brand-name">CardioStack<span class="accent-cyan">AI</span></span>
+            <span class="badge-pill badge-live"><span class="dot-pulse"></span> Stacking Pipeline Ready</span>
+          </div>
+          <p class="brand-sub">Heart Disease Research Studio · Phase 7 UCI Cleveland Ensemble</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Workspace Sections">
+        <button class="nav-tab active" data-tab="predictor" role="tab" aria-selected="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          <span>Predictor &amp; Lab</span>
+        </button>
+        <button class="nav-tab" data-tab="sweep" role="tab" aria-selected="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"/></svg>
+          <span>What-If Sweeper</span>
+        </button>
+        <button class="nav-tab" data-tab="batch" role="tab" aria-selected="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+          <span>Batch Cohort</span>
+        </button>
+        <button class="nav-tab" data-tab="architecture" role="tab" aria-selected="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>History &amp; Model</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="btn-secondary btn-sm" id="btnCopyShare" hidden title="Copy Public Share Link">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          <span id="shareBtnLabel">Share Link</span>
+        </button>
+        <button class="icon-btn" id="themeToggle" title="Toggle Dark / Clinical Light Theme" aria-label="Toggle Theme">
+          <svg id="themeIconSun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== TAB 1: PREDICTOR & TELEMETRY LAB ==================== -->
+    <section class="tab-panel active" id="tab-predictor">
+      <!-- Live ECG Hero Strip & Scenario Presets -->
+      <div class="hero-strip glass-card">
+        <div class="hero-left">
+          <div class="hero-eyebrow">ENSEMBLE CARDIOVASCULAR RESEARCH PROTOTYPE</div>
+          <h1>Interactive Clinical Feature &amp; Risk Telemetry</h1>
+          <p class="hero-desc">
+            Adjust the 13 UCI Cleveland clinical variables or load a patient scenario below. Every run evaluates your
+            <strong>4-model Stacking Classifier</strong> (Logistic Regression, SVM RBF, Random Forest, Extra Trees) and computes local feature drivers.
+          </p>
+          <div class="presets-bar">
+            <span class="presets-label">Quick Scenarios:</span>
+            <button class="preset-chip" data-preset="healthy">Healthy Baseline</button>
+            <button class="preset-chip" data-preset="borderline">Borderline Metabolic</button>
+            <button class="preset-chip" data-preset="highrisk">High-Risk Multi-Vessel</button>
+            <button class="preset-chip" data-preset="athletic">Athletic Stress</button>
+            <button class="preset-chip chip-ghost" id="btnRandomize">Randomize Profile</button>
+            <button class="preset-chip chip-ghost" id="btnReset">Reset Defaults</button>
+          </div>
+        </div>
+        <div class="hero-right">
+          <div class="ecg-monitor">
+            <div class="ecg-monitor-head">
+              <span class="ecg-lead">LEAD II · 25 mm/s</span>
+              <span class="ecg-status" id="ecgMonitorStatus">MONITORING</span>
+            </div>
+            <svg class="ecg-wave-svg" viewBox="0 0 360 80" preserveAspectRatio="none">
+              <path class="ecg-grid-path" d="M0 40 H360 M0 20 H360 M0 60 H360" />
+              <path class="ecg-trace-bg" d="M0,44 L36,44 L44,39 L52,44 L72,44 L78,49 L86,12 L94,65 L101,44 L116,44 L126,34 L138,44 L180,44 L188,39 L196,44 L216,44 L222,49 L230,12 L238,65 L245,44 L260,44 L270,34 L282,44 L360,44" />
+              <path class="ecg-trace-live" d="M0,44 L36,44 L44,39 L52,44 L72,44 L78,49 L86,12 L94,65 L101,44 L116,44 L126,34 L138,44 L180,44 L188,39 L196,44 L216,44 L222,49 L230,12 L238,65 L245,44 L260,44 L270,34 L282,44 L360,44" />
+            </svg>
+            <div class="ecg-metrics-mini">
+              <div><span class="mini-k">Age-Pred Max HR</span><strong id="miniMaxHr">170 bpm</strong></div>
+              <div><span class="mini-k">HR Reserve Used</span><strong id="miniHrPct">88.2%</strong></div>
+              <div><span class="mini-k">BP Category</span><strong id="miniBpCat">Elevated</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Split Workspace: Left Inputs / Right Diagnostic Output -->
+      <div class="workspace-grid">
+        <!-- LEFT COLUMN: 4 Structured Clinical Input Cards -->
+        <div class="inputs-column">
+          <!-- Card 1: Demographics & Symptoms -->
+          <div class="glass-card input-group-card">
+            <div class="card-header">
+              <div class="card-title-wrap">
+                <span class="step-badge">01</span>
+                <div>
+                  <h3>Demographics &amp; Presenting Symptoms</h3>
+                  <p>Patient age, biological sex code, and angina presentation</p>
+                </div>
+              </div>
+            </div>
+            <div class="controls-grid">
+              <div class="control-block">
+                <div class="control-label-row">
+                  <label for="in-age">Age (years)</label>
+                  <span class="value-badge mono" id="val-age">50 yrs</span>
+                </div>
+                <input type="range" id="in-age" min="18" max="100" step="1" value="50" class="styled-slider" />
+                <div class="range-ticks"><span>18</span><span>50</span><span>100</span></div>
+              </div>
+
+              <div class="control-block">
+                <div class="control-label-row">
+                  <label>Sex Code</label>
+                  <span class="code-hint">sex</span>
+                </div>
+                <div class="pill-group" data-field="sex">
+                  <button type="button" class="pill-btn" data-val="0">Female (0)</button>
+                  <button type="button" class="pill-btn active" data-val="1">Male (1)</button>
+                </div>
+              </div>
+
+              <div class="control-block full-span">
+                <div class="control-label-row">
+                  <label>Chest Pain Type (cp)</label>
+                  <span class="code-hint">Cleveland 1–4</span>
+                </div>
+                <div class="pill-group pill-grid-4" data-field="cp">
+                  <button type="button" class="pill-btn" data-val="1">Typical Angina (1)</button>
+                  <button type="button" class="pill-btn active" data-val="2">Atypical Angina (2)</button>
+                  <button type="button" class="pill-btn" data-val="3">Non-Anginal (3)</button>
+                  <button type="button" class="pill-btn" data-val="4">Asymptomatic (4)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2: Hemodynamics & Blood Chemistry -->
+          <div class="glass-card input-group-card">
+            <div class="card-header">
+              <div class="card-title-wrap">
+                <span class="step-badge">02</span>
+                <div>
+                  <h3>Hemodynamics &amp; Blood Chemistry</h3>
+                  <p>Resting blood pressure, serum cholesterol, and fasting glucose</p>
+                </div>
+              </div>
+            </div>
+            <div class="controls-grid">
+              <div class="control-block">
+                <div class="control-label-row">
+                  <label for="in-trestbps">Resting Blood Pressure</label>
+                  <span class="value-badge mono" id="val-trestbps">125 mm Hg</span>
+                </div>
+                <input type="range" id="in-trestbps" min="80" max="220" step="1" value="125" class="styled-slider" />
+                <div class="range-ticks"><span>80</span><span id="tag-bp" class="clinical-tag">Elevated</span><span>220</span></div>
+              </div>
+
+              <div class="control-block">
+                <div class="control-label-row">
+                  <label for="in-chol">Serum Cholesterol</label>
+                  <span class="value-badge mono" id="val-chol">240 mg/dl</span>
+                </div>
+                <input type="range" id="in-chol" min="100" max="600" step="1" value="240" class="styled-slider" />
+                <div class="range-ticks"><span>100</span><span id="tag-chol" class="clinical-tag">High</span><span>600</span></div>
+              </div>
+
+              <div class="control-block full-span">
+                <div class="control-label-row">
+                  <label>Fasting Blood Sugar &gt; 120 mg/dl (fbs)</label>
+                  <span class="code-hint">0 = False · 1 = True</span>
+                </div>
+                <div class="pill-group" data-field="fbs">
+                  <button type="button" class="pill-btn active" data-val="0">False ≤ 120 mg/dl (0)</button>
+                  <button type="button" class="pill-btn" data-val="1">True &gt; 120 mg/dl (1)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 3: ECG & Exercise Stress Response -->
+          <div class="glass-card input-group-card">
+            <div class="card-header">
+              <div class="card-title-wrap">
+                <span class="step-badge">03</span>
+                <div>
+                  <h3>ECG &amp; Exercise Stress Telemetry</h3>
+                  <p>Resting ECG waveform, peak heart rate, angina &amp; ST segment response</p>
+                </div>
+              </div>
+            </div>
+            <div class="controls-grid">
+              <div class="control-block">
+                <div class="control-label-row">
+                  <label for="in-thalach">Max Heart Rate (thalach)</label>
+                  <span class="value-badge mono" id="val-thalach">150 bpm</span>
+                </div>
+                <input type="range" id="in-thalach" min="60" max="230" step="1" value="150" class="styled-slider" />
+                <div class="range-ticks"><span>60</span><span id="tag-hr" class="clinical-tag">88% pred max</span><span>230</span></div>
+              </div>
+
+              <div class="control-block">
+                <div class="control-label-row">
+                  <label for="in-oldpeak">ST Depression (oldpeak)</label>
+                  <span class="value-badge mono" id="val-oldpeak">1.0 mm</span>
+                </div>
+                <input type="range" id="in-oldpeak" min="0" max="7" step="0.1" value="1.0" class="styled-slider" />
+                <div class="range-ticks"><span>0.0</span><span>3.5</span><span>7.0</span></div>
+              </div>
+
+              <div class="control-block full-span">
+                <div class="control-label-row">
+                  <label>Resting ECG (restecg)</label>
+                </div>
+                <div class="pill-group pill-grid-3" data-field="restecg">
+                  <button type="button" class="pill-btn active" data-val="0">Normal (0)</button>
+                  <button type="button" class="pill-btn" data-val="1">ST-T Abnormality (1)</button>
+                  <button type="button" class="pill-btn" data-val="2">LV Hypertrophy (2)</button>
+                </div>
+              </div>
+
+              <div class="control-block">
+                <div class="control-label-row">
+                  <label>Exercise-Induced Angina (exang)</label>
+                </div>
+                <div class="pill-group" data-field="exang">
+                  <button type="button" class="pill-btn active" data-val="0">No (0)</button>
+                  <button type="button" class="pill-btn" data-val="1">Yes (1)</button>
+                </div>
+              </div>
+
+              <div class="control-block">
+                <div class="control-label-row">
+                  <label>Peak Exercise ST Slope</label>
+                </div>
+                <div class="pill-group pill-grid-3" data-field="slope">
+                  <button type="button" class="pill-btn" data-val="1">Upsloping (1)</button>
+                  <button type="button" class="pill-btn active" data-val="2">Flat (2)</button>
+                  <button type="button" class="pill-btn" data-val="3">Downsloping (3)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 4: Fluoroscopy & Thalassemia -->
+          <div class="glass-card input-group-card">
+            <div class="card-header">
+              <div class="card-title-wrap">
+                <span class="step-badge">04</span>
+                <div>
+                  <h3>Fluoroscopy &amp; Thallium Scan</h3>
+                  <p>Vessel count colored by fluoroscopy and myocardial perfusion status</p>
+                </div>
+              </div>
+            </div>
+            <div class="controls-grid">
+              <div class="control-block">
+                <div class="control-label-row">
+                  <label>Major Vessels Colored (ca)</label>
+                </div>
+                <div class="pill-group pill-grid-4" data-field="ca">
+                  <button type="button" class="pill-btn active" data-val="0">0</button>
+                  <button type="button" class="pill-btn" data-val="1">1</button>
+                  <button type="button" class="pill-btn" data-val="2">2</button>
+                  <button type="button" class="pill-btn" data-val="3">3</button>
+                </div>
+              </div>
+
+              <div class="control-block">
+                <div class="control-label-row">
+                  <label>Thalassemia Code (thal)</label>
+                </div>
+                <div class="pill-group pill-grid-3" data-field="thal">
+                  <button type="button" class="pill-btn active" data-val="3">Normal (3)</button>
+                  <button type="button" class="pill-btn" data-val="6">Fixed (6)</button>
+                  <button type="button" class="pill-btn" data-val="7">Reversible (7)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Bar -->
+          <div class="action-bar glass-card">
+            <label class="toggle-switch">
+              <input type="checkbox" id="liveAutoPredict" checked />
+              <span class="slider-track"></span>
+              <span class="toggle-label">Live Auto-Predict while adjusting</span>
+            </label>
+            <button type="button" class="btn-primary-cta" id="btnRunPredict">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <span>Run Ensemble Analysis &amp; Log</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- RIGHT COLUMN: Diagnostic Telemetry Results -->
+        <div class="results-column">
+          <!-- Primary Risk Gauge Card -->
+          <div class="glass-card result-hero-card" id="resultHeroCard">
+            <div class="result-head">
+              <div>
+                <span class="eyebrow">STACKING ENSEMBLE OUTPUT</span>
+                <h2 id="resBandTitle">Analyzing...</h2>
+              </div>
+              <span class="consensus-badge" id="resConsensus">-- / 4 Agree</span>
+            </div>
+
+            <!-- Animated Semicircular Gauge -->
+            <div class="gauge-wrap">
+              <svg class="risk-gauge-svg" viewBox="0 0 260 150">
+                <defs>
+                  <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#10B981" />
+                    <stop offset="48%" stop-color="#F59E0B" />
+                    <stop offset="100%" stop-color="#FF2E63" />
+                  </linearGradient>
+                </defs>
+                <path class="gauge-track" d="M 25 130 A 105 105 0 0 1 235 130" />
+                <path class="gauge-fill" id="gaugeFillArc" d="M 25 130 A 105 105 0 0 1 235 130" stroke="url(#gaugeGrad)" />
+                <!-- 50% threshold tick -->
+                <line x1="130" y1="18" x2="130" y2="33" stroke="rgba(255,255,255,0.45)" stroke-width="2" stroke-dasharray="2 2" />
+                <text x="130" y="13" text-anchor="middle" fill="rgba(255,255,255,0.55)" font-size="9" font-family="JetBrains Mono">50% THRESHOLD</text>
+              </svg>
+              <div class="gauge-center-readout">
+                <div class="gauge-pct mono" id="resProbability">--%</div>
+                <div class="gauge-sub">Positive-Class Probability</div>
+              </div>
+            </div>
+
+            <div class="classification-banner" id="resClassificationBanner">
+              <span class="status-dot"></span>
+              <span id="resLabel">Awaiting input evaluation...</span>
+            </div>
+
+            <div class="result-actions-row">
+              <button type="button" class="btn-secondary" id="btnExportJson">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Export JSON
+              </button>
+              <button type="button" class="btn-secondary" id="btnPrintCard">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                Print Research Card
+              </button>
+            </div>
+          </div>
+
+          <!-- 4-Base-Model Breakdown Card -->
+          <div class="glass-card analytics-card">
+            <div class="card-header-compact">
+              <div>
+                <h3>Base Estimator Breakdown</h3>
+                <p>Individual probabilities &amp; meta-learner weights feeding the final decision</p>
+              </div>
+            </div>
+            <div class="base-models-list" id="baseModelsList"></div>
+          </div>
+
+          <!-- Local Feature Drivers (Diverging Bar Chart) -->
+          <div class="glass-card analytics-card">
+            <div class="card-header-compact">
+              <div>
+                <h3>Local Feature Sensitivity Drivers</h3>
+                <p>Percentage-point shift vs. healthy Cleveland reference baseline (model-computed)</p>
+              </div>
+            </div>
+            <div class="drivers-list" id="featureDriversList"></div>
+          </div>
+
+          <!-- Counterfactual Modifiable Simulations -->
+          <div class="glass-card analytics-card">
+            <div class="card-header-compact">
+              <div>
+                <h3>Modifiable Parameter Simulations</h3>
+                <p>What the stacking model outputs if individual parameters shift toward baseline</p>
+              </div>
+            </div>
+            <div class="sims-list" id="whatIfSimsList"></div>
+          </div>
+
+          <!-- Research Disclaimer -->
+          <div class="disclaimer-box">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <div>
+              <strong>Important Research Limitation:</strong>
+              <p id="resDisclaimer">
+                This is an educational research prototype using the UCI Cleveland dataset. It is not a diagnosis, does not estimate an individual's clinical risk reliably, and must not be used to make treatment or emergency-care decisions.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: WHAT-IF SENSITIVITY SWEEPER ==================== -->
+    <section class="tab-panel" id="tab-sweep">
+      <div class="glass-card section-card">
+        <div class="sweep-header">
+          <div>
+            <span class="eyebrow">NON-LINEAR RESPONSE EXPLORER</span>
+            <h2>Continuous Feature Sensitivity Curve</h2>
+            <p class="muted-text">
+              Sweeps one variable across its entire valid clinical range while holding the other 12 features of your active patient constant.
+            </p>
+          </div>
+          <div class="sweep-controls">
+            <label for="sweepFeatureSelect">Sweep Variable:</label>
+            <select id="sweepFeatureSelect" class="styled-select">
+              <option value="thalach">Max Heart Rate (thalach)</option>
+              <option value="oldpeak">ST Depression (oldpeak)</option>
+              <option value="age">Age (years)</option>
+              <option value="trestbps">Resting Blood Pressure (trestbps)</option>
+              <option value="chol">Serum Cholesterol (chol)</option>
+            </select>
+            <button type="button" class="btn-primary-cta btn-sm" id="btnRunSweep">Compute Curve</button>
+          </div>
+        </div>
+
+        <div class="sweep-chart-container">
+          <svg id="sweepChartSvg" viewBox="0 0 840 340" class="sweep-svg"></svg>
+        </div>
+
+        <div class="sweep-legend" id="sweepLegend">
+          <span class="legend-item"><i class="swatch swatch-stack"></i> Final Stacking Ensemble</span>
+          <span class="legend-item"><i class="swatch swatch-lr"></i> Logistic Regression</span>
+          <span class="legend-item"><i class="swatch swatch-svm"></i> SVM (RBF)</span>
+          <span class="legend-item"><i class="swatch swatch-rf"></i> Random Forest</span>
+          <span class="legend-item"><i class="swatch swatch-et"></i> Extra Trees</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: BATCH COHORT SCREENING ==================== -->
+    <section class="tab-panel" id="tab-batch">
+      <div class="glass-card section-card">
+        <div class="batch-header">
+          <div>
+            <span class="eyebrow">HIGH-THROUGHPUT COHORT SCORING</span>
+            <h2>Batch CSV Screening Studio</h2>
+            <p class="muted-text">
+              Upload any CSV containing the 13 Cleveland columns (<code>age, sex, cp, trestbps, chol, fbs, restecg, thalach, exang, oldpeak, slope, ca, thal</code>) to score an entire cohort at once.
+            </p>
+          </div>
+          <div class="batch-actions">
+            <button type="button" class="btn-secondary" id="btnLoadSampleCohort">Load 10-Patient Sample Cohort</button>
+            <button type="button" class="btn-secondary" id="btnDownloadBatchCsv" disabled>Export Scored CSV</button>
+          </div>
+        </div>
+
+        <label class="dropzone" id="csvDropzone">
+          <input type="file" id="csvFileInput" accept=".csv,text/csv" hidden />
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <div>
+            <strong>Drop a Cleveland-formatted CSV here</strong> or <span class="accent-cyan">browse files</span>
+          </div>
+          <span class="muted-text">Runs all 4 base learners + meta-learner vectorized on the backend</span>
+        </label>
+
+        <div class="batch-kpis" id="batchKpis" hidden>
+          <div class="kpi-box"><span class="kpi-label">Patients Screened</span><strong id="kpiTotal">0</strong></div>
+          <div class="kpi-box"><span class="kpi-label">Positive Output</span><strong id="kpiPos" class="text-crimson">0</strong></div>
+          <div class="kpi-box"><span class="kpi-label">Positive Rate</span><strong id="kpiRate">0%</strong></div>
+          <div class="kpi-box"><span class="kpi-label">Mean Probability</span><strong id="kpiMean">0%</strong></div>
+        </div>
+
+        <div class="table-scroll" id="batchTableWrap" hidden>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Age / Sex</th>
+                <th>CP</th>
+                <th>BP / Chol</th>
+                <th>Max HR</th>
+                <th>Oldpeak</th>
+                <th>Vessels / Thal</th>
+                <th>Consensus</th>
+                <th>Stacked Prob.</th>
+                <th>Signal Band</th>
+              </tr>
+            </thead>
+            <tbody id="batchTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: HISTORY & MODEL ARCHITECTURE ==================== -->
+    <section class="tab-panel" id="tab-architecture">
+      <div class="arch-grid">
+        <!-- Session History & Side-by-Side Comparison -->
+        <div class="glass-card section-card">
+          <div class="card-header-compact">
+            <div>
+              <span class="eyebrow">SESSION TELEMETRY LOG</span>
+              <h2>Logged Predictions &amp; Side-by-Side Comparison</h2>
+              <p class="muted-text">Click "Run Ensemble Analysis &amp; Log" in the Predictor tab to record runs here. Select any two runs to compare.</p>
+            </div>
+            <button type="button" class="btn-secondary btn-sm" id="btnClearHistory">Clear Log</button>
+          </div>
+          <div id="historyList" class="history-list"></div>
+          <div id="compareDiffBox" class="compare-diff-box" hidden></div>
+        </div>
+
+        <!-- Model Pipeline Architecture & Feature Dictionary -->
+        <div class="glass-card section-card">
+          <span class="eyebrow">PHASE 6 STACKING PIPELINE</span>
+          <h2>Ensemble Architecture &amp; Cleveland Dictionary</h2>
+          <div class="pipeline-diagram">
+            <div class="pipe-stage">
+              <div class="pipe-title">13 Clinical Inputs</div>
+              <div class="pipe-sub">Cleveland Schema</div>
+            </div>
+            <div class="pipe-arrow">&rarr;</div>
+            <div class="pipe-stage">
+              <div class="pipe-title">Preprocessing</div>
+              <div class="pipe-sub">Median Imputer + StandardScaler (Linear/SVM)</div>
+            </div>
+            <div class="pipe-arrow">&rarr;</div>
+            <div class="pipe-stage pipe-stage-wide">
+              <div class="pipe-title">4 Base Learners (5-Fold Stratified CV)</div>
+              <div class="pipe-sub" id="archBaseLearners">Logistic Regression · SVM (RBF) · Random Forest · Extra Trees</div>
+            </div>
+            <div class="pipe-arrow">&rarr;</div>
+            <div class="pipe-stage pipe-stage-accent">
+              <div class="pipe-title">Meta-Learner</div>
+              <div class="pipe-sub">LogisticRegression Stacker</div>
+            </div>
+          </div>
+
+          <div class="table-scroll" style="margin-top: 18px;">
+            <table class="data-table compact-table">
+              <thead>
+                <tr>
+                  <th>Feature</th>
+                  <th>Clinical Meaning</th>
+                  <th>Coding / Range</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td class="mono">age</td><td>Age in years</td><td>18 – 100</td></tr>
+                <tr><td class="mono">sex</td><td>Biological sex code</td><td>0 = Female, 1 = Male</td></tr>
+                <tr><td class="mono">cp</td><td>Chest pain type</td><td>1 = Typical, 2 = Atypical, 3 = Non-anginal, 4 = Asymptomatic</td></tr>
+                <tr><td class="mono">trestbps</td><td>Resting blood pressure</td><td>80 – 220 mm Hg</td></tr>
+                <tr><td class="mono">chol</td><td>Serum cholesterol</td><td>100 – 600 mg/dl</td></tr>
+                <tr><td class="mono">fbs</td><td>Fasting blood sugar &gt; 120 mg/dl</td><td>0 = False, 1 = True</td></tr>
+                <tr><td class="mono">restecg</td><td>Resting electrocardiographic results</td><td>0 = Normal, 1 = ST-T abn., 2 = LV hypertrophy</td></tr>
+                <tr><td class="mono">thalach</td><td>Maximum heart rate achieved</td><td>60 – 230 bpm</td></tr>
+                <tr><td class="mono">exang</td><td>Exercise-induced angina</td><td>0 = No, 1 = Yes</td></tr>
+                <tr><td class="mono">oldpeak</td><td>ST depression induced by exercise</td><td>0.0 – 7.0 mm</td></tr>
+                <tr><td class="mono">slope</td><td>Slope of peak exercise ST segment</td><td>1 = Upsloping, 2 = Flat, 3 = Downsloping</td></tr>
+                <tr><td class="mono">ca</td><td>Major vessels colored by fluoroscopy</td><td>0 – 3 vessels</td></tr>
+                <tr><td class="mono">thal</td><td>Thallium stress test code</td><td>3 = Normal, 6 = Fixed defect, 7 = Reversible defect</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js?v=4"></script>
+</body>
+</html>
